@@ -1,62 +1,26 @@
-package com.mycompany.khong_biet_alm;
-
-// REST_HEADER_jasu6dFB
+package com.mycompany.huong_dich_vu;
 
 import org.json.*;
 
 import java.net.*;
 import java.net.http.*;
-import java.nio.charset.StandardCharsets;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
+import java.util.zip.*;
+import java.nio.charset.*;
 
-public class rhead5_HMAC_SHA256 {
+public class rhead7_crc32 {
 
-    static String tinhHmacSHA256(String payload, String signingKey) throws Exception {
-        Mac mac = Mac.getInstance("HmacSHA256");
+    static String tinhCRC32(String payload) {
+        CRC32 crc32 = new CRC32();
 
-        SecretKeySpec keySpec = new SecretKeySpec(
-                signingKey.getBytes(StandardCharsets.UTF_8),
-                "HmacSHA256"
-        );
+        crc32.update(payload.getBytes(StandardCharsets.UTF_8));
 
-        mac.init(keySpec);
-
-        byte[] hashBytes = mac.doFinal(payload.getBytes(StandardCharsets.UTF_8));
-
-        StringBuilder hex = new StringBuilder();
-
-        for (byte b : hashBytes) {
-            hex.append(String.format("%02x", b));
-        }
-
-        return hex.toString();
-    }
-
-    static String taoPayload(String nonce, JSONArray events, String studentCode) {
-        StringBuilder sb = new StringBuilder();
-
-        sb.append(nonce);
-        sb.append(":");
-
-        for (int i = 0; i < events.length(); i++) {
-            sb.append(events.getString(i));
-
-            if (i < events.length() - 1) {
-                sb.append("|");
-            }
-        }
-
-        sb.append(":");
-        sb.append(studentCode.toUpperCase());
-
-        return sb.toString();
+        return Long.toHexString(crc32.getValue()).toLowerCase();
     }
 
     public static void main(String[] args) throws Exception {
         String url = "http://36.50.135.242:2230/api/rest/header";
         String msv = "B21DCDT104";
-        String qcode = "jasu6dFB";
+        String qcode = "qwHLVlYJ";
 
         HttpClient client = HttpClient.newHttpClient();
 
@@ -77,18 +41,14 @@ public class rhead5_HMAC_SHA256 {
         String requestId = body.getString("requestId");
         JSONObject data = body.getJSONObject("data");
 
-        // b. Server trả về `data` là object gồm `nonce`, `signingKey` và `events`.
-        String nonce = data.getString("nonce");
-        String signingKey = data.getString("signingKey");
-        JSONArray events = data.getJSONArray("events");
+        // b. Server trả về `data` là object gồm `payload` và một giá trị checksum để đối chiếu.
+        String payload = data.getString("payload");
 
-        // c. Tạo payload `nonce:event1|event2|...:STUDENT_CODE_UPPER` rồi tính HMAC-SHA256.
-        // Ví dụ: nếu chữ ký hex là `9f0a...` thì `answer` là chuỗi hex đó.
-        // Tạo payload theo đề
-        String payload = taoPayload(nonce, events, msv);
+        // c. Tính CRC32 của `payload` và nộp lại kết quả ở dạng hex chữ thường.
+        // Ví dụ: nếu CRC32 của `payload` là `1a2b3c4d` thì `answer` là `1a2b3c4d`.
+        String answer = tinhCRC32(payload);
 
-        // Tính HMAC-SHA256
-        String answer = tinhHmacSHA256(payload, signingKey);
+        System.out.println("answer = " + answer);
 
         // d. Gửi POST /api/rest/header/submit với body JSON gồm studentCode, qCode, requestId và answer.
         JSONObject submitBody = new JSONObject();
@@ -107,6 +67,8 @@ public class rhead5_HMAC_SHA256 {
                 postReq,
                 HttpResponse.BodyHandlers.ofString()
         );
+
+        System.out.println(postRes.body());
     }
 }
 
@@ -115,11 +77,22 @@ Mot dich vu REST duoc trien khai tren server tai URL http://<Exam_IP>:2230/api/r
 
 a. Gui GET /api/rest/header?studentCode=<ma_sinh_vien>&qCode=<qAlias> de nhan JSON gom requestId va data.
 
-b. Server tra ve `data` la object gom `nonce`, `signingKey` va `events`.
+b. Server tra ve `data` la object gom `payload` va mot gia tri checksum de doi chieu.
 
-c. Tao payload `nonce:event1|event2|...:STUDENT_CODE_UPPER` roi tinh HMAC-SHA256.
+c. Tinh CRC32 cua `payload` va nop lai ket qua o dang hex chu thuong.
 
 d. Gui POST /api/rest/header/submit voi body JSON gom studentCode, qCode, requestId va answer.
 
-e. Vi du: neu chu ky hex la `9f0a...` thi `answer` la chuoi hex do.
+e. Vi du: neu CRC32 cua `payload` la `1a2b3c4d` thi `answer` la `1a2b3c4d`.
+Mot dich vu REST duoc trien khai tren server tai URL http://<Exam_IP>:2230/api/rest/header de xu ly cac bai toan ma kiem tra, chu ky va bam du lieu. Yeu cau: Viet chuong trinh tai may tram (REST client) de giao tiep voi dich vu va thuc hien cac cong viec sau.
+
+a. Gui GET /api/rest/header?studentCode=<ma_sinh_vien>&qCode=<qAlias> de nhan JSON gom requestId va data.
+
+b. Server tra ve `data` la object gom `payload` va mot gia tri checksum de doi chieu.
+
+c. Tinh CRC32 cua `payload` va nop lai ket qua o dang hex chu thuong.
+
+d. Gui POST /api/rest/header/submit voi body JSON gom studentCode, qCode, requestId va answer.
+
+e. Vi du: neu CRC32 cua `payload` la `1a2b3c4d` thi `answer` la `1a2b3c4d`.
  */
